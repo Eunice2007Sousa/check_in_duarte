@@ -1646,9 +1646,9 @@ function OwnerAtletas({ ownerPin }) {
                   </span>
                 </div>
 
-                {a.frequencia_proxima != null && (
-                  <div className="text-xs text-zinc-500 mt-0.5">
-                    No próximo mês:{" "}
+              {a.frequencia_proxima != null && a.frequencia_proxima !== a.frequencia_atual && (
+  <div className="text-xs text-zinc-500 mt-0.5">
+    Mês seguinte:{" "}
                     <span className="text-[#72E580]">
                       {a.frequencia_proxima} treino
                       {a.frequencia_proxima > 1 ? "s" : ""}/semana
