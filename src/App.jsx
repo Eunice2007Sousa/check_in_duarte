@@ -137,7 +137,7 @@ const ERROR_MESSAGES = {
   TURMA_CHEIA: "Este treino já está com as vagas todas preenchidas.",
   MARCACAO_INEXISTENTE: "Não foi possível encontrar esta marcação.",
   CANCELAMENTO_TARDIO: "Já não é possível desmarcar: falta menos de 1h para o treino.",
-  APENAS_MES_ATUAL: "Só podes marcar ou desmarcar treinos do mês atual.",
+  APENAS_MES_ATUAL: "Só podes marcar ou desmarcar treinos até 1 mês a partir de hoje.",
   LIMITE_SEMANAL_ATINGIDO: "Já atingiste o número de treinos permitidos esta semana.",
   FREQUENCIA_INVALIDA: "A frequência deve ser 1, 2 ou 3 treinos por semana.",
   PIN_INVALIDO: "PIN incorreto.",
