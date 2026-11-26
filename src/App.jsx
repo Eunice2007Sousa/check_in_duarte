@@ -61,6 +61,14 @@ function addMonths(d, n) {
   return r;
 }
 
+function addMonthsClamped(d, n) {
+  const targetYear = d.getFullYear();
+  const targetMonth = d.getMonth() + n;
+  const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(d.getDate(), lastDay);
+  return new Date(targetYear, targetMonth, clampedDay);
+}
+
 function endOfMonth(d) {
   return new Date(d.getFullYear(), d.getMonth() + 1, 0);
 }
