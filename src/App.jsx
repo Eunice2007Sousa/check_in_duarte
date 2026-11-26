@@ -2633,7 +2633,7 @@ function AtletaDashboard({
   // por isso o calendário de marcação não avança
   // para além do último dia do mês corrente.
   const maxBookingDate =
-    endOfMonth(today);
+    startOfDay(addMonthsClamped(today,1));
 
   const [date, setDate] =
     useState(today);
