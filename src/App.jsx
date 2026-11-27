@@ -156,6 +156,7 @@ const ERROR_MESSAGES = {
   CODIGO_JA_DEFINIDO: "Este atleta já tem um código definido.",
   NOME_INVALIDO: "O nome não pode estar vazio.",
   AULA_CANCELADA: "Este treino foi cancelado pelo Duarte.",
+  TURMA_COM_VAGAS: "Este treino já tem vaga — podes marcá-lo.",
 };
 
 function friendlyError(error) {
@@ -2665,6 +2666,14 @@ function AtletaDashboard({
   const [canceladasHoje, setCanceladasHoje] =
     useState({});
 
+  // Lista de espera ("Avisa-me"): chaves "turmaId|data" em que
+  // o atleta está inscrito + janela explicativa.
+  const [listaEspera, setListaEspera] =
+    useState([]);
+
+  const [showEsperaInfo, setShowEsperaInfo] =
+    useState(false);
+
   const [loadingDia, setLoadingDia] =
     useState(false);
 
@@ -3178,6 +3187,148 @@ function AtletaDashboard({
     await carregarOcupacaoDoDia(
       date,
       turmas
+    );
+  };
+
+  const carregarListaEspera =
+    useCallback(async () => {
+
+      const { data } =
+        await supabase.rpc(
+          "fn_minha_lista_espera",
+          {
+            p_numero_id:
+              session.numero_id,
+            p_codigo:
+              session.codigo
+          }
+        );
+
+      setListaEspera(
+        (data || []).map(
+          (r) => r.turma_id + "|" + r.data
+        )
+      );
+    }, [session.numero_id, session.codigo]);
+
+  // Volta a ler a lista sempre que a ocupação do dia é
+  // recarregada (depois de marcar/desmarcar, mudar de dia, etc.).
+  useEffect(() => {
+    carregarListaEspera();
+  }, [ocupacaoHoje, carregarListaEspera]);
+
+  const esperaOculta = () => {
+    try {
+      return (
+        localStorage.getItem(
+          "turnon_espera_aviso_oculto"
+        ) === "1"
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  const ocultarAvisoEspera = () => {
+    try {
+      localStorage.setItem(
+        "turnon_espera_aviso_oculto",
+        "1"
+      );
+    } catch {
+      /* sem armazenamento: a janela continua a aparecer */
+    }
+    setShowEsperaInfo(false);
+  };
+
+  const entrarEspera = async (
+    template
+  ) => {
+
+    if (busy) return;
+
+    setBusy(true);
+
+    const { error } =
+      await supabase.rpc(
+        "fn_entrar_lista_espera",
+        {
+          p_numero_id:
+            session.numero_id,
+          p_codigo:
+            session.codigo,
+          p_turma_id:
+            template.id,
+          p_data:
+            iso
+        }
+      );
+
+    setBusy(false);
+
+    if (error) {
+      notify(
+        "error",
+        friendlyError(error)
+      );
+      // Se entretanto abriu vaga, atualiza o ecrã.
+      await carregarOcupacaoDoDia(
+        date,
+        turmas
+      );
+      return;
+    }
+
+    await carregarListaEspera();
+
+    if (!esperaOculta()) {
+      setShowEsperaInfo(true);
+    } else {
+      notify(
+        "success",
+        "Vais receber uma notificação se abrir vaga."
+      );
+    }
+  };
+
+  const sairEspera = async (
+    template
+  ) => {
+
+    if (busy) return;
+
+    setBusy(true);
+
+    const { error } =
+      await supabase.rpc(
+        "fn_sair_lista_espera",
+        {
+          p_numero_id:
+            session.numero_id,
+          p_codigo:
+            session.codigo,
+          p_turma_id:
+            template.id,
+          p_data:
+            iso
+        }
+      );
+
+    setBusy(false);
+
+    if (error) {
+      notify(
+        "error",
+        friendlyError(error)
+      );
+      return;
+    }
+
+    await carregarListaEspera();
+
+    notify(
+      "success",
+      "Saíste da lista de espera."
     );
   };
 
@@ -3851,6 +4002,46 @@ function AtletaDashboard({
                             Já passou
                           </span>
 
+                        ) : cheio &&
+                          !bloqueadoPelaSemana ? (
+
+                          listaEspera.includes(
+                            t.id + "|" + iso
+                          ) ? (
+
+                            <div className="flex items-center gap-3">
+
+                              <span className="text-sky-400 text-sm flex items-center gap-1">
+                                <CheckCircle2 size={16} />
+                                Na lista de espera
+                              </span>
+
+                              <button
+                                disabled={busy}
+                                onClick={() =>
+                                  sairEspera(t)
+                                }
+                                className="text-xs text-zinc-500 hover:text-rose-400 underline"
+                              >
+                                Sair
+                              </button>
+
+                            </div>
+
+                          ) : (
+
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                entrarEspera(t)
+                              }
+                              className="px-4 py-2 rounded-md text-sm font-medium border border-[#72E580] text-[#72E580] hover:bg-[#72E580] hover:text-zinc-950 disabled:opacity-50"
+                            >
+                              Avisa-me
+                            </button>
+
+                          )
+
                         ) : (
 
                           <button
@@ -3889,6 +4080,49 @@ function AtletaDashboard({
         </div>
 
       </div>
+
+      {showEsperaInfo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-6 bg-black/70"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 max-w-sm w-full space-y-4">
+
+            <div className="font-display text-xl tracking-wide text-zinc-100">
+              Estás na lista de espera
+            </div>
+
+            <p className="text-sm text-zinc-300">
+              Caso haja alguém a desmarcar este
+              treino, recebes uma notificação push
+              a dizer que abriu vaga (verifica se
+              tens as notificações ativas).
+            </p>
+
+            <div className="flex flex-col gap-2">
+
+              <button
+                onClick={() =>
+                  setShowEsperaInfo(false)
+                }
+                className="bg-[#72E580] text-zinc-950 rounded-md px-4 py-2 text-sm font-medium hover:bg-[#60d46f]"
+              >
+                Fechar
+              </button>
+
+              <button
+                onClick={ocultarAvisoEspera}
+                className="text-xs text-zinc-500 hover:text-zinc-300 underline py-1"
+              >
+                Não mostres mais esta janela
+              </button>
+
+            </div>
+
+          </div>
+        </div>
+      )}
 
     </main>
   );
